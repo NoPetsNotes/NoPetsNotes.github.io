@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synced notepad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171c);--ink:light-dark(#17181c,#ebecf0);--pad:light-dark(#fff1a8,#22252c);--padline:light-dark(#efdf86,#2e323a);--line:light-dark(#dfe8fb,#252a33);--rule:light-dark(#efb4b4,#5a3438);--mute:light-dark(#66645a,#9a9ca6);--acc:light-dark(#1f4fd1,#8aabff);--accink:light-dark(#fff,#0f1320);--err:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:0;padding:0 16px;font-weight:700}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);height:100dvh}
+aside{background:var(--pad);display:flex;flex-direction:column;border-right:1px solid var(--padline)}
+.top{padding:20px 16px 12px;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.01em}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+#status{display:inline-flex;align-items:center;gap:6px}
+#status::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--mute)}
+#status[data-k=ok]::before{background:#2e9d57}
+#status[data-k=w]::before{background:#d89a00}
+#status[data-k=err]{color:var(--err)}#status[data-k=err]::before{background:var(--err)}
+.row{display:flex;gap:8px}
+#q{flex:1;min-height:44px;font-size:16px;border:1px solid var(--padline);border-radius:10px;padding:0 12px;background:light-dark(#fffbe0,#1b1d23)}
+#new{background:var(--acc);color:var(--accink)}
+#list{list-style:none;margin:0;padding:0 8px 16px;overflow-y:auto;flex:1}
+#list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:start;background:none;padding:10px 12px;border-bottom:1px solid var(--padline);border-radius:0;font-weight:400}
+#list button:hover{background:light-dark(#fde98a,#2a2e36)}
+#list button.on{background:var(--bg);border-radius:10px;border-color:transparent}
+#list b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list span{grid-column:1/-1;font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list time{font-size:13px;color:var(--mute)}
+.empty{padding:16px 12px;color:var(--mute)}
+#acct{margin:0 16px 12px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--mute)}#acct[hidden]{display:none}#who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#out{min-height:36px;padding:0 12px}
+#login{position:fixed;inset:0;background:var(--pad);display:grid;place-items:center;padding:24px;z-index:7;text-align:center}#login[hidden]{display:none}#login h2{font-size:40px;line-height:1.05;margin:0 0 8px}#login p{color:var(--mute);margin:0 0 20px}#go{background:var(--acc);color:var(--accink);font-size:17px;padding:0 24px}#lerr{color:var(--err);margin-top:14px;min-height:1.5em}
+</style>
+<div class="app">
+<aside>
+  <div class="top">
+    <h1>Notepad</h1>
+    <div class="meta"><span id="status" data-k="w">Connecting…</span><span id="count"></span></div>
+    <div class="row"><input id="q" type="search" placeholder="Search notes" aria-label="Search notes"><button id="new" type="button">New note</button></div>
+  </div>
+  <p id="acct" hidden><span id="who"></span> <button id="out" class="ghost" type="button">Sign out</button></p>
+  <ul id="list"><li class="empty">Loading…</li></ul>
+</aside>
+
+<style>
+main{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.bar .sp{flex:1;font-size:14px;color:var(--mute)}
+.ghost{background:none;border:1px solid var(--line)}
+#back{display:none}
+#del{color:var(--err)}
+#ed{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#t{border:0;background:none;font-size:clamp(26px,4vw,40px);line-height:1.1;font-weight:800;padding:20px 24px 8px 56px;outline:none}
+.paper{flex:1;display:flex;position:relative;overflow:hidden}
+.paper::before{content:"";position:absolute;left:40px;top:0;bottom:0;width:2px;background:var(--rule)}
+#b{flex:1;resize:none;border:0;outline:none;padding:4px 24px 40px 56px;font-size:17px;line-height:30px;background:transparent linear-gradient(var(--bg) 3px,transparent 3px) 0 0/100% 30px,linear-gradient(transparent 29px,var(--line) 29px) 0 4px/100% 30px local;background-attachment:local}
+#none{flex:1;display:grid;place-items:center;text-align:center;color:var(--mute);padding:24px}
+#none b{display:block;font-size:24px;color:var(--ink);margin-bottom:6px}
+@media(max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  main{display:none}
+  body.editing aside{display:none}
+  body.editing main{display:flex}
+  #back{display:inline-flex;align-items:center}
+  #t{padding:16px 16px 6px 44px}
+  .paper::before{left:30px}
+  #b{padding:4px 16px 40px 44px}
+}
+.dlg{position:fixed;inset:0;background:#0007;display:grid;place-items:center;padding:16px;z-index:5}
+.dlg[hidden]{display:none}
+.card{background:var(--bg);border-radius:14px;padding:20px;max-width:360px;width:100%}
+.card p{margin:0 0 16px}
+.card .row{justify-content:flex-end}
+#yes{background:var(--err);color:#fff}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:12px;z-index:6}
+#toast[hidden]{display:none}
+#undo{background:none;color:inherit;text-decoration:underline}
+</style>
+<main>
+  <div class="bar">
+    <button id="back" class="ghost" type="button">‹ Notes</button>
+    <span class="sp" id="when"></span>
+    <button id="copy" class="ghost" type="button">Copy</button>
+    <button id="del" class="ghost" type="button">Delete</button>
+  </div>
+  <div id="ed" hidden>
+    <input id="t" placeholder="Title" aria-label="Title" autocomplete="off">
+    <div class="paper"><textarea id="b" placeholder="Start writing…" aria-label="Note text"></textarea></div>
+  </div>
+  <div id="none"><div><b>No note open</b>Pick a note on the left, or make a new one.</div></div>
+</main>
+</div>
+
+<div class="dlg" id="dlg" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="dq"><p id="dq">Delete this note? It disappears from all your devices.</p><div class="row"><button id="no" class="ghost" type="button">Cancel</button><button id="yes" type="button">Delete</button></div></div></div>
+<div id="login" hidden><div><h2>Notepad</h2><p>Sign in to sync your notes between your PC and phone.</p><button id="go" type="button">Sign in with Google</button><div id="lerr"></div></div></div>
+<div id="toast" hidden><span>Note deleted</span><button id="undo" type="button">Undo</button></div>
+
+<script type="module">
+// ===== PASTE YOUR FIREBASE CONFIG HERE (Firebase console > Project settings > Your apps > Web app) =====
+const firebaseConfig = {
+  apiKey: "AIzaSyBxQEBfkbftLlt7BYgPVxaZKvgIr3ovx7E",
+  authDomain: "nopetsnotes.firebaseapp.com",
+  projectId: "nopetsnotes",
+  storageBucket: "nopetsnotes.firebasestorage.app",
+  messagingSenderId: "510428657408",
+  appId: "1:510428657408:web:c8abf2a635c6880cd325e5"
+};
+// ========================================================================================================
+
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const notes=new Map(),pending=new Set();
+let fs=null,auth=null,uid=null,unsub=null,cur=null,timer=null,loaded=false,lastDel=null,toastT=null,meta={fromCache:true,hasPendingWrites:false};
+
+function setStatus(t,k){const s=$('status');s.textContent=t;s.dataset.k=k||''}
+function syncStatus(){
+  if(pending.size)return setStatus('Editing…','w');
+  if(!navigator.onLine||meta.fromCache)return setStatus(meta.hasPendingWrites?'Offline, saved on this device':'Offline',  'w');
+  if(meta.hasPendingWrites)return setStatus('Saving…','w');
+  setStatus('Synced','ok');
+}
+function sorted(){return[...notes.values()].sort((a,b)=>(b.updated||0)-(a.updated||0))}
+function fmt(ms){if(!ms)return'';const d=new Date(ms),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric',year:d.getFullYear()===n.getFullYear()?undefined:'numeric'})}
+function preview(n){return(n.body||'').replace(/\s+/g,' ').trim().slice(0,90)}
+
+function renderList(){
+  const q=$('q').value.trim().toLowerCase();
+  const list=sorted().filter(n=>!q||(n.title+' '+n.body).toLowerCase().includes(q));
+  $('list').innerHTML=list.length?list.map(n=>`<li><button type="button" data-id="${esc(n.id)}" class="${n.id===cur?'on':''}"><b>${esc(n.title.trim()||'Untitled')}</b><time>${esc(fmt(n.updated))}</time><span>${esc(preview(n)||'No text')}</span></button></li>`).join('')
+    :`<li class="empty">${q?'No notes match.':(loaded?'No notes yet. Press New note.':'Loading…')}</li>`;
+  $('count').textContent=loaded?notes.size+(notes.size===1?' note':' notes'):'';
+  const n=cur&&notes.get(cur);$('when').textContent=n?'Edited '+fmt(n.updated):'';
+}
+function showEditor(){
+  const n=cur&&notes.get(cur);
+  $('ed').hidden=!n;$('none').hidden=!!n;$('copy').hidden=$('del').hidden=!n;
+  document.body.classList.toggle('editing',!!n);
+}
+function openNote(id){
+  save();cur=id;const n=notes.get(id);
+  if(n){$('t').value=n.title;$('b').value=n.body;$('b').scrollTop=0}
+  showEditor();renderList();
+}
+function applyToEditor(){
+  const n=notes.get(cur);if(!n)return;
+  for(const[el,v]of[[$('t'),n.title],[$('b'),n.body]])if(el.value!==v){
+    const a=el.selectionStart,b=el.selectionEnd,f=document.activeElement===el;
+    el.value=v;if(f)el.setSelectionRange(Math.min(a,v.length),Math.min(b,v.length));
+  }
+}
+function edited(){
+  const n=cur&&notes.get(cur);if(!n)return;
+  n.title=$('t').value;n.body=$('b').value;n.updated=Date.now();
+  pending.add(cur);syncStatus();
+  clearTimeout(timer);timer=setTimeout(save,700);renderList();
+}
+const ref=id=>doc(fs,'users',uid,'notes',id);
+function save(){
+  clearTimeout(timer);if(!fs||!uid)return;
+  for(const id of[...pending]){
+    pending.delete(id);const n=notes.get(id);if(!n)continue;
+    // Firestore keeps the write on this device and sends it when online
+    setDoc(ref(id),{title:n.title,body:n.body,created:n.created||n.updated,updated:n.updated}).catch(e=>{console.error(e);setStatus('Save failed: '+(e.code||'error'),'err')});
+  }
+  syncStatus();
+}
+function newNote(){
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7),t=Date.now();
+  notes.set(id,{id,title:'',body:'',created:t,updated:t});
+  $('q').value='';pending.add(id);openNote(id);$('t').focus();save();
+}
+function askDelete(){if(cur&&notes.get(cur)){$('dlg').hidden=false;$('no').focus()}}
+function doDelete(){
+  $('dlg').hidden=true;const n=notes.get(cur);if(!n)return;
+  lastDel={...n};notes.delete(n.id);pending.delete(n.id);cur=null;showEditor();renderList();
+  deleteDoc(ref(n.id)).catch(e=>setStatus('Delete failed: '+(e.code||'error'),'err'));
+  $('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true;lastDel=null},6000);
+}
+function undo(){
+  if(!lastDel)return;const n=lastDel;lastDel=null;$('toast').hidden=true;
+  notes.set(n.id,n);pending.add(n.id);openNote(n.id);save();
+}
+function onSnap(snap){
+  loaded=true;meta=snap.metadata;
+  const seen=new Set();
+  for(const d of snap.docs){
+    const id=d.id;seen.add(id);
+    if(pending.has(id))continue;
+    const v=d.data()||{},local=notes.get(id);
+    if(local&&(local.updated||0)>(v.updated||0))continue;
+    notes.set(id,{id,title:String(v.title??''),body:String(v.body??''),created:+v.created||0,updated:+v.updated||0});
+    if(id===cur)applyToEditor();
+  }
+  for(const id of[...notes.keys()])if(!seen.has(id)&&!pending.has(id)){notes.delete(id);if(id===cur){cur=null;showEditor()}}
+  syncStatus();renderList();
+}
+
+function startUser(user){
+  if(unsub){unsub();unsub=null}
+  notes.clear();pending.clear();cur=null;loaded=false;showEditor();
+  uid=user?user.uid:null;
+  $('login').hidden=!!user;$('acct').hidden=!user;
+  if(!user){setStatus('Signed out','w');renderList();return}
+  $('who').textContent=user.email||user.displayName||'Signed in';
+  setStatus('Connecting…','w');renderList();
+  unsub=onSnapshot(collection(fs,'users',uid,'notes'),{includeMetadataChanges:true},onSnap,e=>{console.error(e);setStatus('Sync error: '+(e.code||'error'),'err')});
+}
+
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openNote(b.dataset.id)});
+$('q').addEventListener('input',renderList);
+$('new').addEventListener('click',newNote);
+$('t').addEventListener('input',edited);
+$('b').addEventListener('input',edited);
+$('t').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('b').focus()}});
+$('back').addEventListener('click',()=>{save();cur=null;showEditor();renderList()});
+$('del').addEventListener('click',askDelete);
+$('no').addEventListener('click',()=>{$('dlg').hidden=true});
+$('yes').addEventListener('click',doDelete);
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape')$('dlg').hidden=true;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save()}});
+$('undo').addEventListener('click',undo);
+$('copy').addEventListener('click',async()=>{const n=notes.get(cur);if(!n)return;try{await navigator.clipboard.writeText((n.title?n.title+'\n\n':'')+n.body);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy',1500)}catch(e){$('b').select()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+addEventListener('pagehide',save);
+addEventListener('online',syncStatus);addEventListener('offline',syncStatus);
+
+showEditor();renderList();
+if(firebaseConfig.apiKey==='PASTE_HERE'){
+  $('login').hidden=false;$('go').hidden=true;
+  $('lerr').textContent='Firebase config missing: paste it at the top of index.html.';
+}else{
+  const app=initializeApp(firebaseConfig);
+  fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+  auth=getAuth(app);
+  const provider=new GoogleAuthProvider();
+  $('go').addEventListener('click',async()=>{
+    $('lerr').textContent='';
+    try{await signInWithPopup(auth,provider)}
+    catch(e){
+      if(/popup-blocked|operation-not-supported/.test(e.code||''))signInWithRedirect(auth,provider);
+      else $('lerr').textContent='Sign-in failed: '+(e.code||e.message);
+    }
+  });
+  $('out').addEventListener('click',()=>{save();signOut(auth)});
+  onAuthStateChanged(auth,startUser);
+}
+</script>
+</body>
+</html>
