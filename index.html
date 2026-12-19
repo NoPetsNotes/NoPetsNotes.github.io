@@ -42,7 +42,8 @@ h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.01e
 #list span{grid-column:1/-1;font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #list time{font-size:13px;color:var(--mute)}
 .empty{padding:16px 12px;color:var(--mute)}
-#acct{margin:0 16px 12px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--mute)}#acct[hidden]{display:none}#who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#out{min-height:36px;padding:0 12px}
+#acct{margin:0 16px 12px;font-size:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;color:var(--mute)}#acct[hidden]{display:none}#who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#out,#pw{min-height:36px;padding:0 12px}#acct span{flex:1 1 100%}
+#pwd .card input{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:0 0 10px;background:var(--bg)}#pwd .card p{margin:0 0 12px}#pmsg{min-height:1.4em;font-size:14px;color:var(--err)}#psave{background:var(--acc);color:var(--accink)}
 #login{position:fixed;inset:0;background:var(--pad);display:grid;place-items:center;padding:24px;z-index:7;text-align:center}#login[hidden]{display:none}#login h2{font-size:40px;line-height:1.05;margin:0 0 8px}#login p{color:var(--mute);margin:0 0 20px}#go{background:var(--acc);color:var(--accink);font-size:17px;padding:0 24px}#lerr{color:var(--err);margin-top:14px;min-height:1.5em}
 </style>
 <div class="app">
@@ -52,7 +53,7 @@ h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.01e
     <div class="meta"><span id="status" data-k="w">Connecting…</span><span id="count"></span></div>
     <div class="row"><input id="q" type="search" placeholder="Search notes" aria-label="Search notes"><button id="new" type="button">New note</button></div>
   </div>
-  <p id="acct" hidden><span id="who"></span> <button id="out" class="ghost" type="button">Sign out</button></p>
+  <p id="acct" hidden><span id="who"></span> <button id="pw" class="ghost" type="button">Phone app password</button> <button id="out" class="ghost" type="button">Sign out</button></p>
   <ul id="list"><li class="empty">Loading…</li></ul>
 </aside>
 
@@ -107,6 +108,7 @@ main{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 
 <div class="dlg" id="dlg" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="dq"><p id="dq">Delete this note? It disappears from all your devices.</p><div class="row"><button id="no" class="ghost" type="button">Cancel</button><button id="yes" type="button">Delete</button></div></div></div>
 <div id="login" hidden><div><h2>Notepad</h2><p>Sign in to sync your notes between your PC and phone.</p><button id="go" type="button">Sign in with Google</button><div id="lerr"></div></div></div>
+<div class="dlg" id="pwd" hidden><form class="card" id="pform" role="dialog" aria-modal="true" aria-labelledby="ptitle"><p id="ptitle"><b>Phone app password</b><br>The Android app signs in with your email and this password. It opens the same notes as here.</p><input id="p1" type="password" autocomplete="new-password" placeholder="New password (6+ characters)" aria-label="New password"><input id="p2" type="password" autocomplete="new-password" placeholder="Repeat password" aria-label="Repeat password"><div id="pmsg" role="status"></div><div class="row"><button id="pcancel" class="ghost" type="button">Close</button><button id="psave" type="submit">Save password</button></div></form></div>
 <div id="toast" hidden><span>Note deleted</span><button id="undo" type="button">Undo</button></div>
 
 <script type="module">
@@ -122,7 +124,7 @@ const firebaseConfig = {
 // ========================================================================================================
 
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut,EmailAuthProvider,linkWithCredential,updatePassword} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const $=i=>document.getElementById(i);
@@ -235,7 +237,7 @@ $('del').addEventListener('click',askDelete);
 $('no').addEventListener('click',()=>{$('dlg').hidden=true});
 $('yes').addEventListener('click',doDelete);
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').hidden=true});
-addEventListener('keydown',e=>{if(e.key==='Escape')$('dlg').hidden=true;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('dlg').hidden=true;$('pwd').hidden=true}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save()}});
 $('undo').addEventListener('click',undo);
 $('copy').addEventListener('click',async()=>{const n=notes.get(cur);if(!n)return;try{await navigator.clipboard.writeText((n.title?n.title+'\n\n':'')+n.body);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy',1500)}catch(e){$('b').select()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
@@ -260,6 +262,22 @@ if(firebaseConfig.apiKey==='PASTE_HERE'){
     }
   });
   $('out').addEventListener('click',()=>{save();signOut(auth)});
+  const hasPw=()=>!!auth.currentUser?.providerData.some(p=>p.providerId==='password');
+  $('pw').addEventListener('click',()=>{$('p1').value=$('p2').value='';$('pmsg').textContent=hasPw()?'A phone password is already set. Saving replaces it.':'';$('pmsg').style.color='var(--mute)';$('pwd').hidden=false;$('p1').focus()});
+  $('pcancel').addEventListener('click',()=>{$('pwd').hidden=true});
+  $('pform').addEventListener('submit',async e=>{
+    e.preventDefault();const m=$('pmsg');m.style.color='var(--err)';
+    const a=$('p1').value,b=$('p2').value,u=auth.currentUser;
+    if(!u)return;if(a.length<6){m.textContent='Use at least 6 characters.';return}if(a!==b){m.textContent='The passwords are different.';return}
+    m.style.color='var(--mute)';m.textContent='Saving…';
+    try{
+      if(hasPw())await updatePassword(u,a);else await linkWithCredential(u,EmailAuthProvider.credential(u.email,a));
+      $('p1').value=$('p2').value='';m.style.color='var(--ink)';m.textContent='Saved. Sign in on the phone with '+u.email+' and this password.';
+    }catch(err){
+      m.style.color='var(--err)';const c=err.code||'';
+      m.textContent=c.includes('operation-not-allowed')?'Turn on Email/Password in Firebase Authentication first.':c.includes('requires-recent-login')?'Sign out, sign in again, then retry.':c.includes('weak-password')?'Password is too weak.':'Could not save: '+(c||err.message);
+    }
+  });
   onAuthStateChanged(auth,startUser);
 }
 </script>

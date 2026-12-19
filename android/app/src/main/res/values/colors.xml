@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pad">#FFF1A8</color>
+    <color name="padLine">#EFDF86</color>
+    <color name="paper">#FFFFFF</color>
+    <color name="ink">#17181C</color>
+    <color name="mute">#66645A</color>
+    <color name="accent">#1F4FD1</color>
+    <color name="rule">#EFB4B4</color>
+    <color name="danger">#B3261E</color>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Notepad</string>
+    <string name="widget_name">Notes</string>
+    <string name="widget_desc">Your synced notes</string>
+</resources>
