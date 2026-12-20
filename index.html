@@ -21,7 +21,8 @@ button{cursor:pointer;min-height:44px;border-radius:10px;border:0;padding:0 16px
 </head>
 <body>
 <style>
-.app{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);height:100dvh}
+.app{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);height:100dvh;grid-template-rows:minmax(0,1fr)}
+aside,main,#list,#ed,.paper,#b{min-height:0}aside{overflow:hidden}
 aside{background:var(--pad);display:flex;flex-direction:column;border-right:1px solid var(--padline)}
 .top{padding:20px 16px 12px;display:flex;flex-direction:column;gap:12px}
 h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.01em}
