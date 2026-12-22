@@ -18,6 +18,7 @@ button{cursor:pointer;min-height:44px;border-radius:10px;border:0;padding:0 16px
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>try{const t=localStorage.getItem("np-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <style>
@@ -25,6 +26,7 @@ button{cursor:pointer;min-height:44px;border-radius:10px;border:0;padding:0 16px
 aside,main,#list,#ed,.paper,#b{min-height:0}aside{overflow:hidden}
 aside{background:var(--pad);display:flex;flex-direction:column;border-right:1px solid var(--padline)}
 .top{padding:20px 16px 12px;display:flex;flex-direction:column;gap:12px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px}#theme{min-height:36px;padding:0 12px;border-color:var(--padline);font-size:14px}
 h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.01em}
 .meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
 #status{display:inline-flex;align-items:center;gap:6px}
@@ -51,7 +53,7 @@ h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.01e
 <div class="app">
 <aside>
   <div class="top">
-    <h1>Notepad</h1>
+    <div class="hd"><h1>Notepad</h1><button id="theme" class="ghost" type="button" aria-label="Change theme">Auto</button></div>
     <div class="meta"><span id="status" data-k="w">Connecting…</span><span id="count"></span></div>
     <div class="row"><input id="q" type="search" placeholder="Search notes" aria-label="Search notes"><button id="new" type="button">New note</button></div>
   </div>
@@ -247,6 +249,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 addEventListener('pagehide',save);
 addEventListener('online',syncStatus);addEventListener('offline',syncStatus);
 
+const modes=['auto','dark','light'],names={auto:'Auto',dark:'Dark',light:'Light'};
+let mode='auto';try{mode=localStorage.getItem('np-theme')||'auto'}catch(e){}
+function applyTheme(){const r=document.documentElement;if(mode==='auto')delete r.dataset.theme;else r.dataset.theme=mode;$('theme').textContent=names[mode]||'Auto';$('theme').title='Theme: '+(names[mode]||'Auto')+' (click to change)'}
+$('theme').addEventListener('click',()=>{mode=modes[(modes.indexOf(mode)+1)%3];try{localStorage.setItem('np-theme',mode)}catch(e){}applyTheme()});
+applyTheme();
 showEditor();renderList();
 if(firebaseConfig.apiKey==='PASTE_HERE'){
   $('login').hidden=false;$('go').hidden=true;
